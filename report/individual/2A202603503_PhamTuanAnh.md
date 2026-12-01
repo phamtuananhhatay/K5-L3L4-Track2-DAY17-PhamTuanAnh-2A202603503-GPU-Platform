@@ -5,7 +5,7 @@
 - Họ và tên: Phạm Tuấn Anh
 - MSSV: 2A202603503
 - Khóa / Lớp: K5 · L3A · Track2
-- Email: pta070707123@gmail.com
+- Email: 26ai.anhpt9@vinuni.edu.vn
 - Repo: https://github.com/phamtuananhhatay/K5-L3L4-Track2-DAY17-PhamTuanAnh-2A202603503-GPU-Platform
 - Ngày học Day17 theo lịch lớp: Day 17 (01/12/2026)
 - S1: Google Colab Tesla T4, Linux, Python 3.13.16, PyTorch 2.14.1+cu130; nguồn là số đo GPU của học viên, không dùng fixture.
