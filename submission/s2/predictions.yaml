@@ -1,0 +1,12 @@
+# Section 2 · write this BEFORE `python run.py s2 matrix`. The run records when this file was saved.
+# check local suggests a worker count. Choose n_workers below before you predict.
+# matrix uses this count; an explicit --n must match it. Do not edit after measuring.
+# A number and one sentence of why. Wrong predictions cost nothing; missing reasoning does.
+n_workers: 8
+
+
+w1_route_cost: {threads: 0.0, processes: 0.0, async: 0.0, why: "Công việc tính toán bằng Python thuần nên threads bị giới hạn bởi GIL. Processes có thể tận dụng nhiều CPU core nhưng phải chịu chi phí khởi tạo và truyền dữ liệu. Async ít có lợi vì công việc không chủ yếu chờ IO."}
+
+w2_checksum: {threads: 0.0, processes: 0.0, async: 0.0, why: "SHA256 xử lý khối dữ liệu lớn bằng thư viện C có thể nhả GIL nên threads có thể chạy song song. Processes cũng có thể giúp nhưng có overhead. Async không tự làm phép tính checksum chạy song song."}
+
+w3_remote_call: {threads: 0.0, processes: 0.0, async: 0.0, why: "Phần lớn thời gian là chờ server phản hồi nên threads và async có thể chồng lấp thời gian chờ giữa nhiều yêu cầu. Processes cũng có thể xử lý đồng thời nhưng chi phí tạo process có thể lớn so với công việc."}
