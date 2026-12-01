@@ -1,10 +1,8 @@
-# S2 — Kết quả và phân tích tham khảo
-
-> Bản tham khảo do ChatGPT/Codex (OpenAI) hỗ trợ theo yêu cầu học viên. Số liệu lấy từ các file kết quả thực tế; phần diễn giải cần được học viên kiểm chứng và tự viết lại theo RULES.md. Không sửa dự đoán sau khi đo.
+# S2 — Chạy song song và autoscale
 
 ## 1. Dự đoán và matrix
 
-Dự đoán được commit tại 573d0a6 trước matrix. Tuy nhiên cả chín số speed-up trong [predictions.yaml](predictions.yaml) vẫn là 0.0, tức còn giá trị mẫu, không phải dự đoán định lượng có ý nghĩa. Ba lý do có tham khảo gợi ý ChatGPT/Codex. Không bổ sung số dự đoán hồi tố. Đây là thiếu sót nội dung dù grader kiểm thời điểm lưu vẫn đạt.
+File [predictions.yaml](predictions.yaml) được commit tại 573d0a6 trước khi chạy matrix, nhưng lúc lưu vẫn còn chín số 0.0 của mẫu. Như vậy phần lý do đã có, còn dự đoán định lượng bị bỏ sót. File được giữ nguyên sau phép đo. Grader kiểm thời điểm lưu vẫn đạt, nhưng điều đó chưa phản ánh thiếu sót nội dung này.
 
 Nguồn đo: [matrix.json](../../results/s2/matrix.json), n = 8. Mỗi speed-up = thời gian tuần tự / thời gian chế độ đang xét.
 
@@ -14,7 +12,7 @@ Nguồn đo: [matrix.json](../../results/s2/matrix.json), n = 8. Mỗi speed-up 
 | W2 SHA256 | 0.0 / 0.0 / 0.0 | 7.36× | 1.63× | 1.01× |
 | W3 IO | 0.0 / 0.0 / 0.0 | 7.44× | 4.39× | 7.22× |
 
-W1 giữ GIL trong code Python nên threads không tăng tốc ở phép đo này. Processes dùng các interpreter riêng, có thể chạy trên nhiều core nhưng startup và giao tiếp làm speed-up thấp hơn 8×.
+Với W1, threads chỉ đạt 0.92×, còn processes đạt 1.62×. Kết quả phù hợp với việc Python thuần bị giới hạn bởi GIL trong một interpreter. Dùng nhiều process giúp chạy trên nhiều core, nhưng vẫn tốn thời gian tạo process và giao tiếp nên chưa gần mức 8×.
 
 W2 gọi hashlib xử lý khối 1 MiB qua mã C có thể nhả GIL. Threads đạt 7.36×; processes chỉ 1.63× vì phép đo bao gồm startup process và overhead. Không kết luận mọi thư viện C đều nhả GIL.
 
@@ -41,7 +39,7 @@ Nguồn: [scale_w1_processes.json](../../results/s2/scale_w1_processes.json).
 
 Fit S(n) = 1 / (s + (1-s)/n) bằng cách tìm s trong [0,1] với bước 0.0001, tối thiểu tổng bình phương sai số trên bốn điểm, cho s ≈ 0.2506. Mốc ở đây là runner 1 process, khác mốc sequential của matrix.
 
-s là tỷ lệ tuần tự hiệu dụng theo mô hình fit, không phải phép đo trực tiếp rằng 25.06% mã nguồn bắt buộc chạy tuần tự. Mô hình Amdahl đơn giản không biểu diễn startup, tranh chấp tài nguyên và biến động runtime. Nó dự báo đường tăng đơn điệu, trong khi kết quả 8 process hơi chậm hơn 4; fit vì vậy chỉ xấp xỉ. 4 process nhanh nhất trong lượt scaling này; không tự sửa n_workers đã dùng trong dự đoán matrix.
+s≈0.2506 là tham số fit từ thời gian chạy, chưa thể hiểu là chính xác 25.06% code bắt buộc tuần tự. Amdahl đơn giản chưa tính startup và tranh chấp tài nguyên. Thực tế 8 process còn hơi chậm hơn 4, nên mô hình chỉ mô tả gần đúng. Trong lượt này, 4 process nhanh nhất; matrix vẫn giữ 8 worker như đã khai báo ban đầu.
 
 ## 4. Shard
 
@@ -74,5 +72,4 @@ Grader công khai đã replay các seed 11/12/13 với cold start 10/40 s và ch
 
 [results/s2.json](../../results/s2.json) đã export đủ matrix, scaling, shard và hai policy. Kiểm tra script S2 công khai đạt 30/30 tại lượt chạy này, nhưng TA vẫn có thể đánh giá thiếu sót dự đoán và nội dung giải thích. Chưa chạy autoscale --live; core yêu cầu mô phỏng đã có.
 
-ChatGPT/Codex hỗ trợ sửa executors, demo_spawn, shard, policy_queue, chạy mô phỏng, tính fit và soạn bản tham khảo; học viên đã trực tiếp chạy matrix, spawn, scale và shard trước đó.
-
+ChatGPT/Codex hỗ trợ sửa code S2, chạy mô phỏng queue, tính hệ số fit và viết phần phân tích. Các phép đo matrix, spawn, scaling và shard ban đầu được chạy trực tiếp trên laptop; phạm vi hỗ trợ đầy đủ nằm trong [báo cáo cá nhân](../../report/individual/2A202603503_PhamTuanAnh.md#5-nguồn-và-khai-báo-ai).

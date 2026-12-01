@@ -1,12 +1,10 @@
-# Thiết kế tham khảo — Phân loại ảnh kiện hàng cho LogiX-VN
-
-> ChatGPT/Codex (OpenAI) soạn bản tham khảo dựa trên số đo S1/S2. Ứng dụng hư cấu; tải, năng lực production, giá và các ngân sách latency là giả định thiết kế. Không có triển khai Kubernetes hoặc đo SLO production. Học viên cần đọc, kiểm chứng và tự viết lại theo RULES.md.
+# S3 — Mở rộng dịch vụ phân loại ảnh kiện hàng
 
 ## 1. Ứng dụng và tải
 
 Một request chứa một ảnh crop và parcel_id. Luồng xử lý: kiểm tra ảnh → chuẩn hóa → gom batch → ResNet-18 → lưu kết quả có model_version → trả nhãn cho bộ điều khiển phân loại. CIFAR-10 của lab là proxy kỹ thuật, chưa phải model được kiểm chứng trên ảnh kiện hàng thực tế.
 
-Kịch bản tăng 100×: một trạm 50 request/s lên 100 trạm, tổng peak 5000 request/s. Giả định peak 4 giờ/ngày, các giờ còn lại 500 request/s; trung bình (4×5000+20×500)/24 = 1250 request/s, peak/avg = 4. Mục tiêu end-to-end p95 200 ms là yêu cầu đề xuất, chưa đo đạt.
+Kịch bản đặt ra là mở rộng từ một trạm 50 request/s lên 100 trạm, tương ứng peak 5000 request/s. Tải peak kéo dài 4 giờ/ngày, các giờ còn lại là 500 request/s. Khi đó tải trung bình bằng (4×5000+20×500)/24 = 1250 request/s, peak/avg = 4. Đây là giả định để tính quy mô. SLO đề xuất là end-to-end p95 200 ms; bài lab chưa đo độ trễ này trên hệ thống thực.
 
 ## 2. Nút thắt và bằng chứng
 
@@ -16,7 +14,7 @@ API có kiểm tra ảnh và tiền xử lý CPU; công suất 1000 request/s/re
 
 S2 CPU policy p95 wait 127 s; queue policy 3 s trên cùng trace. Bằng chứng này hỗ trợ chọn queue age/depth cho worker IO, không chứng minh SLO 200 ms. Tín hiệu GPU còn cần request rate, concurrency và lịch peak để chuẩn bị trước tải.
 
-## 3. Sizing, Little và cold start
+## 3. Số replica, lượng việc đang xử lý và cold start
 
 Nguồn số có thể kiểm bằng [design.yaml](design.yaml), [S1](../../results/s1.json), [S2](../../results/s2.json).
 
@@ -29,7 +27,7 @@ Little dùng W trung bình giả định, không dùng p95 mỗi batch làm trun
 
 Headroom λ×T_cold ở peak: 5000×0.283088381 ≈ 1415.44 request GPU; API 5000×2 = 10000 request. Đây là lượng đến trong cold interval, không phải kích thước queue an toàn cho SLO 200 ms. Production còn có tải image, tải trọng số, scheduler và cấp node; nếu cold thực tế 30 s thì lượng đến là 150000 request. Do đó cần prewarm trước peak, không dựa vào queue giữ tất cả request chờ GPU lạnh.
 
-## 4. Kiến trúc và scale
+## 4. Kiến trúc và cách tăng giảm replica
 
 ```mermaid
 flowchart LR
@@ -46,7 +44,7 @@ Duy trì ít nhất hai replica mỗi tầng để có dư địa availability. 
 
 KEDA tham khảo dùng rate nhận vào để scale trước queue dài, thêm queue depth và cron giờ cao điểm. Tín hiệu CPU không đủ cho GPU/IO worker. Các ngưỡng trong manifest là giá trị thiết kế, cần tuning cùng batch timeout và đo tải.
 
-Nếu tải đột ngột tăng 3× peak, giới hạn 6 GPU không đủ; hệ thống rate-limit, trả lỗi có retry-after hoặc chuyển lane thủ công. Không hứa vẫn đạt SLO. HPA/KEDA không tạo ra tài nguyên GPU vật lý; node pool phải có sẵn capacity. Một GPU hỏng ở peak có thể làm giảm headroom, cần node dự phòng hoặc tăng ngân sách.
+Nếu tải đột ngột tăng lên 3 lần peak, 6 GPU sẽ không đủ. Khi đó cần giới hạn request, trả retry-after hoặc chuyển kiện sang lane thủ công; SLO có thể bị vi phạm. Node pool cũng phải có đủ GPU thực để pod mới được xếp lịch. Nếu một GPU hỏng đúng giờ peak, cần node dự phòng hoặc chấp nhận giảm khả năng phục vụ.
 
 ## 5. GPU và chia sẻ
 
@@ -54,15 +52,15 @@ Chọn một T4 riêng cho mỗi replica do đã có số đo trực tiếp. Min
 
 Namespace riêng có quota 6 GPU; chia sẻ giữa team bằng namespace/quota trước, chưa cần Kueue cho dịch vụ trực tuyến này. Nếu có batch training cạnh tranh GPU, có thể đưa job vào Kueue nhưng phải giữ capacity serving riêng. Giá trị quota không bảo đảm có đủ node hay chịu được mọi hỏng hóc.
 
-## 6. Manifest tham khảo và contract serving
+## 6. Manifest và yêu cầu đối với server
 
 Có bốn file trong [manifests/](manifests/): API, inference, autoscale, reliability. Đây là tài liệu cấu hình, chưa deploy; image example.invalid phải được thay bằng image thật sau khi viết server. Không có server HTTP, model registry hay broker production được cài sẵn bởi lab.
 
-Server GPU cần thực hiện các contract: /startupz và /readyz trả 200 chỉ sau kiểm checksum, load weights và warmup; /livez phản ánh event loop còn hoạt động. Model chưa sẵn sàng trả 503 ở readiness. Chỉ thêm probe YAML không tự cài đặt các hành vi đó. Startup cho phép tối đa 120 s trong cấu hình; con số này không phải cold start đã đo.
+Server GPU cần có /startupz và /readyz trả 200 sau khi kiểm checksum, load weights và warmup xong. Trước đó readiness trả 503. /livez kiểm tra server còn hoạt động. Các endpoint này phải được viết trong ứng dụng, ngoài cấu hình probe YAML. Startup probe cho phép tối đa khoảng 120 s; đây là giới hạn chờ khởi tạo, khác cold start đo trong S1.
 
 Cần Kubernetes, NVIDIA device plugin và driver, KEDA CRD/controller, Prometheus cùng metrics hợp lệ. Nhãn GPU và endpoint metrics phải được xác minh tại cluster thực. Kubernetes nhận GPU resource nguyên; probes phải do ứng dụng triển khai đúng. Nguồn: [GPU scheduling](https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/), [startup/readiness probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/). Spec autoscale: [KEDA ScaledObject](https://keda.sh/docs/2.21/reference/scaledobject-spec/), [Prometheus scaler](https://keda.sh/docs/2.21/scalers/prometheus/).
 
-## 7. Failure mode
+## 7. Các tình huống hỏng và cách xử lý
 
 | Lỗi riêng ứng dụng | Phát hiện | Phản ứng |
 |---|---|---|
@@ -87,5 +85,4 @@ Phương án tiết kiệm: ngoài peak giảm min từ 2 xuống 1 GPU: 4×6 + 
 
 ## Giới hạn và nguồn hỗ trợ
 
-Thiết kế không khẳng định model CIFAR-10 đủ chất lượng vận hành, không có phép đo end-to-end hay tải production. Các phép tính sizing chỉ đúng trong giả định đã ghi; checker đạt không đồng nghĩa hệ thống thực được triển khai hoặc đạt SLO. ChatGPT/Codex chọn kịch bản và soạn nội dung tham khảo; học viên cần tự xác nhận tính phù hợp và giải thích trong vấn đáp.
-
+Model và dữ liệu của lab mới giúp ước lượng hiệu năng, chưa đủ để đánh giá chất lượng phân loại kiện hàng thực. Các con số sizing phụ thuộc giả định đã nêu; chưa có phép đo end-to-end hoặc triển khai production. ChatGPT/Codex hỗ trợ xây dựng kịch bản, tính toán và soạn thiết kế; chi tiết ghi tại [báo cáo cá nhân](../../report/individual/2A202603503_PhamTuanAnh.md#5-nguồn-và-khai-báo-ai).

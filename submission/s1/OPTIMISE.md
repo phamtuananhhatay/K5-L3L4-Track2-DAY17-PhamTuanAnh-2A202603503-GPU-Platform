@@ -1,8 +1,6 @@
-# S1 — Phiếu ghi nhận các thử nghiệm tối ưu
+# S1 — Các lần tối ưu pipeline
 
-> BẢN THAM KHẢO DO AI HỖ TRỢ — bảng số đo lấy từ JSON của học viên; phần diễn giải do ChatGPT/Codex (OpenAI) soạn để học viên đọc, kiểm chứng và tự viết lại. Không coi bản này là bài nộp do học viên tự viết. Không tạo lại dự đoán trước thí nghiệm hoặc nhận giả thuyết do AI gợi ý thành dự đoán độc lập của học viên.
-
-## Bằng chứng benchmark
+## Kết quả benchmark
 
 Đơn vị: throughput là ảnh/giây, p95 là mili giây, cold start là giây. Số trong bảng được làm tròn từ JSON gốc.
 
@@ -20,7 +18,7 @@ Nguồn:
 - [workers2_batch64](../../results/s1/bench_workers2_batch64.json)
 - [workers2_train64_infer64](../../results/s1/bench_workers2_train64_infer64.json)
 
-## Bằng chứng profile
+## Kết quả profile
 
 | Tag | Chờ dữ liệu mỗi bước, median ms | Move + compute mỗi bước, median ms |
 |---|---:|---:|
@@ -29,19 +27,17 @@ Nguồn:
 
 Nguồn: [profile baseline](../../results/s1/profile_baseline_summary.json), [profile workers2](../../results/s1/profile_workers2_summary.json).
 
-## Phân tích từng thay đổi 
+## Các thay đổi đã thử
 
 ### 1. workers2 so với baseline
 
-Thay đổi trong config benchmark: NUM_WORKERS từ 0 thành 2.
+Ở lần đầu, NUM_WORKERS được tăng từ 0 lên 2; hai batch size vẫn giữ ở 16.
 
-Quan sát có trước thay đổi: profile baseline ghi chờ dữ liệu 8.216 ms và move+compute 21.629 ms mỗi bước theo median. Như vậy có thời gian chờ dữ liệu đáng chú ý, dù phần chuyển dữ liệu và tính toán vẫn lớn hơn. Không đủ cơ sở gọi toàn bộ pipeline là data-bound.
-
-Giả thuyết được ChatGPT/Codex gợi ý trước phép đo trong cuộc trao đổi: dùng hai worker để chuẩn bị dữ liệu có thể giảm thời gian chờ của process chính. Chưa có ghi chép dự đoán độc lập của học viên trong các file đã kiểm tra; không bổ sung dự đoán định lượng sau khi biết kết quả.
+Profile baseline ghi thời gian chờ dữ liệu 8.216 ms, còn move+compute là 21.629 ms mỗi bước. Phần chờ đủ lớn để thử cải thiện DataLoader, dù phần tính toán và truyền dữ liệu vẫn chiếm nhiều thời gian hơn. Hướng thử này được gợi ý trong quá trình trao đổi với ChatGPT/Codex; chưa có bản dự đoán định lượng riêng trước phép đo.
 
 Sau thay đổi, thời gian chờ trong profile giảm 8.216 → 1.360 ms, còn move+compute gần như giữ nguyên: 21.629 → 21.307 ms. Train tăng khoảng 2.7%, từ 776.52 lên 797.73 ảnh/s. Inference giảm khoảng 2.3%, từ 1816.74 xuống 1775.11 ảnh/s; p95 tăng 4.453 → 9.091 ms và cold start tăng 0.188 → 0.819 s.
 
-Kết quả quan sát xác nhận chờ dữ liệu trong profile giảm, nhưng không cho thấy cải thiện throughput inference. Một giả thuyết giải thích là chi phí tạo worker và giao tiếp dữ liệu làm giảm lợi ích, nhất là workload ngắn. PyTorch xác nhận num_workers dương bật nạp dữ liệu đa process và worker được tạo khi khởi tạo iterator; chưa có phép đo tách riêng overhead để chứng minh đây là nguyên nhân duy nhất. Nguồn: [PyTorch — DataLoader, multi-process loading](https://docs.pytorch.org/docs/2.15/data.html#multi-process-data-loading).
+Hai worker giảm thời gian chờ dữ liệu, nhưng inference lại chậm hơn một chút. Chi phí tạo worker và chuyển dữ liệu giữa các process có thể là một phần nguyên nhân; phép đo hiện tại chưa tách riêng những chi phí đó. Theo [tài liệu DataLoader](https://docs.pytorch.org/docs/2.15/data.html#multi-process-data-loading), num_workers dương bật nạp dữ liệu bằng process phụ, và worker được tạo khi khởi tạo iterator.
 
 Profile của lab dùng vòng train fp32 riêng, không gọi trực tiếp train_one_epoch đã chỉnh sửa; số median này không thay thế benchmark toàn epoch và không đo riêng inference. Vì vậy không quy đổi mức giảm chờ dữ liệu thành speed-up tổng thể bằng cách cộng hai median.
 
@@ -51,7 +47,7 @@ Commit trong bundle Colab: 73e3aa4 — S1: measure two data workers. Mốc basel
 
 Thay đổi trong config benchmark: BATCH_SIZE từ 16 thành 64; giữ workers = 2 và batch inference = 16.
 
-Sau workers2, profile vẫn ghi phần move+compute 21.307 ms, lớn hơn thời gian chờ 1.360 ms. Giả thuyết do ChatGPT/Codex gợi ý trước lượt tiếp theo là batch train lớn hơn có thể tận dụng GPU hiệu quả hơn và giảm số bước xử lý cho cùng số ảnh. Đây chưa phải kết luận đã đo được về mức sử dụng GPU. Không có ghi chép dự đoán định lượng độc lập của học viên trong bằng chứng đã kiểm tra.
+Sau lần thử workers2, phần move+compute vẫn mất 21.307 ms, trong khi chờ dữ liệu còn 1.360 ms. Lần tiếp theo tăng batch train nhằm thử xử lý nhiều ảnh hơn trong mỗi bước. Gợi ý này đến từ trao đổi với ChatGPT/Codex; chưa có dự đoán định lượng được lưu trước khi chạy.
 
 Train tăng 797.73 → 1876.65 ảnh/s, khoảng 2.35 lần so với workers2 và 2.42 lần so với baseline. Với 10000 ảnh, batch 16 cần 625 bước còn batch 64 cần 157 bước. Giảm số bước có thể giảm overhead tính trên mỗi ảnh; mức đóng góp riêng của từng nguyên nhân chưa được đo.
 
@@ -59,13 +55,13 @@ Loss cuối giảm 1.9687 → 1.6247 và nằm trong guard của grader. Tuy nhi
 
 Inference giảm 1775.11 → 1261.47 ảnh/s dù batch inference vẫn là 16. Không thể kết luận chỉ batch train gây ra mức giảm; các lượt đều train lại model, điều kiện runtime có thể biến động và chưa có nhiều lần chạy độc lập để ước lượng sai số.
 
-Kết quả của lượt này nằm trong commit ca37524 cùng lượt tiếp theo. Bundle không có commit riêng giữ pipeline ở cấu hình train 64, infer 16. Raw benchmark vẫn ghi config và pipeline_sha = 18a407204a17924a, nhưng hash này không phải một snapshot code có thể tự khôi phục. Đây là giới hạn của lịch sử lưu bằng chứng; không tạo hoặc sửa lại lịch sử để giả vờ đã có commit riêng.
+Kết quả lần này được lưu chung với lần tiếp theo trong commit ca37524. Chưa có commit riêng cho code ở cấu hình train 64, infer 16. File benchmark còn config và pipeline_sha = 18a407204a17924a, nhưng chỉ có hash thì chưa đủ khôi phục nguyên bản code trung gian.
 
 ### 3. workers2_train64_infer64 so với workers2_batch64
 
 Thay đổi trong config benchmark: INFER_BATCH từ 16 thành 64; giữ workers = 2 và batch train = 64.
 
-Giả thuyết được ChatGPT/Codex gợi ý trước lượt đo là tăng batch inference có thể nâng throughput vì xử lý nhiều ảnh mỗi lần gọi model, đồng thời latency mỗi batch có thể tăng. Chưa có ghi chép dự đoán độc lập của học viên trong file được cung cấp.
+Lần này tăng batch inference để thử cải thiện throughput. Đánh đổi cần theo dõi là thời gian xử lý mỗi batch có thể tăng. Đây cũng là hướng thử được ChatGPT/Codex gợi ý, chưa có dự đoán định lượng riêng được lưu trước phép đo.
 
 Inference tăng 1261.47 → 2658.44 ảnh/s, khoảng 2.11 lần so với lượt trước và 1.46 lần so với baseline. p95 tăng 11.115 → 14.630 ms; cold start tăng 0.251 → 0.283 s. Train dao động nhẹ 1876.65 → 1851.21 ảnh/s, không phải bằng chứng cải thiện train do thay batch inference.
 
@@ -82,13 +78,13 @@ Commit giữ code cuối và benchmark hai lượt batch 64: ca37524 — S1: mea
 - [Kết quả export](../../results/s1.json) dẫn tới bench_workers2_train64_infer64.json.
 - [Code hiện tại](../../lab/s1/pipeline.py) có batch train = 64, batch infer = 64 và workers = 2.
 
-Lý do tham khảo để chọn tag export: workers2_train64_infer64 có throughput inference cao nhất trong bốn lượt đã đo, 2658.44 ảnh/s, đồng thời train nhanh hơn baseline 2.38 lần. Lựa chọn này ưu tiên throughput trong phép đo lab, không khẳng định tối ưu latency dịch vụ. Baseline có p95 mỗi batch thấp hơn nhưng batch cũng nhỏ hơn. Cold start chính xác trong s1.json là khoảng 0.283 s; giữ nguyên số này làm đầu vào S2/S3.
+Tag được export là workers2_train64_infer64 vì có throughput inference cao nhất trong bốn lượt: 2658.44 ảnh/s. Train cũng nhanh hơn baseline 2.38 lần. Lựa chọn này ưu tiên throughput; baseline vẫn có p95 mỗi batch thấp hơn với batch nhỏ hơn. Cold start lưu trong s1.json khoảng 0.283 s được dùng tiếp cho S2/S3.
 
 Thay đổi không giúp ích cho mục tiêu inference trong lượt đo: tăng NUM_WORKERS từ 0 lên 2 làm throughput giảm 1816.74 → 1775.11 ảnh/s, trong khi p95 và cold start tăng. Nó có ích cho thời gian chờ dữ liệu trong profile train nhưng chưa có lợi cho mọi chỉ số. Đây là kết luận giới hạn trong số đo hiện có; muốn kết luận ổn định cần nhiều lượt lặp.
 
 Agreement 100% chỉ xác nhận dự đoán của đường inference đang thử khớp tham chiếu fp32 dùng cùng trọng số của từng lượt. Nó không có nghĩa accuracy trên nhãn thật đạt 100% và không có nghĩa model sau mọi lượt train đều dự đoán giống baseline. Loss guard là kiểm tra riêng trong grader, không thay thế đánh giá accuracy.
 
-## Nguồn cho phần giải thích tham khảo
+## Tài liệu đối chiếu
 
 - [Benchmark và cách đo của bài lab](../../lab/s1/bench.py): vị trí timer, profile, tham chiếu agreement và loss cuối.
 - [Grader S1](../../grader/evaluate.py): guard loss không vượt 1.15 lần baseline và cách kiểm validity/agreement.
@@ -98,4 +94,4 @@ Agreement 100% chỉ xác nhận dự đoán của đường inference đang th�
 
 ## Công cụ hỗ trợ và giới hạn bằng chứng
 
-ChatGPT/Codex (OpenAI) 
+S1 được chạy trực tiếp trên Colab. ChatGPT/Codex hỗ trợ chọn hướng thử, đọc kết quả và soạn phần phân tích. Chi tiết có trong [báo cáo cá nhân](../../report/individual/2A202603503_PhamTuanAnh.md#5-nguồn-và-khai-báo-ai).

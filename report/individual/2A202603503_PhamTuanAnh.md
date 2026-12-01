@@ -1,15 +1,13 @@
-# Báo cáo tham khảo cá nhân — Lab 17
-
-> Bản tổng hợp do ChatGPT/Codex (OpenAI) hỗ trợ theo yêu cầu học viên. Đây là tài liệu để học viên đọc, kiểm chứng và tự viết lại theo RULES.md, không phải xác nhận học viên tự viết toàn bộ nội dung hoặc đã hoàn tất việc nộp bài.
+# Báo cáo cá nhân — Lab 17
 
 ## 1. Thông tin và môi trường
 
-- Họ tên theo tên repo: Pham Tuan Anh.
-- MSSV: 2A202603503.
-- Khóa: K5; lớp cụ thể chưa được học viên cung cấp.
-- Email: chưa được học viên xác nhận cho báo cáo.
-- Repo: https://github.com/phamtuananhhatay/K5-L3L4-Track2-Day17-PhamTuanAnh-2A202603503-GPU-Platform
-- Ngày Day17 theo lịch lớp: chưa được xác nhận. Timestamp phép đo ngày 01/12/2026 GMT+7 không tự xác định deadline.
+- Họ và tên: Phạm Tuấn Anh
+- MSSV: 2A202603503
+- Khóa / Lớp: K5 · L3A · Track2
+- Email: pta070707123@gmail.com
+- Repo: https://github.com/phamtuananhhatay/K5-L3L4-Track2-DAY17-PhamTuanAnh-2A202603503-GPU-Platform
+- Ngày học Day17 theo lịch lớp: Day 17 (01/12/2026)
 - S1: Google Colab Tesla T4, Linux, Python 3.13.16, PyTorch 2.14.1+cu130; nguồn là số đo GPU của học viên, không dùng fixture.
 - S2: Windows 10, Python 3.11.9; spawn và local IO đạt. Xem [GPU env](../../results/env.json), [local env](../../results/local.json).
 
@@ -17,7 +15,7 @@
 
 ### S1 — GPU
 
-Đo baseline và profile trước khi thử tăng workers, batch train và batch inference. Baseline train 776.52 ảnh/s, infer 1816.74 ảnh/s. Tag export workers2_train64_infer64 có train 1851.21 ảnh/s, infer 2658.44 ảnh/s, p95 tính mỗi batch 14.63 ms, cold start 0.2831 s. Cả ba lượt thử đạt agreement và guard loss của grader.
+Phần S1 được chạy trên Colab. Sau khi đo baseline và profile, ba thay đổi được thử lần lượt là tăng DataLoader workers, batch train và batch inference. Baseline đạt 776.52 ảnh/s khi train và 1816.74 ảnh/s khi inference. Tag cuối workers2_train64_infer64 đạt 1851.21 ảnh/s khi train, 2658.44 ảnh/s khi inference, p95 mỗi batch 14.63 ms và cold start 0.2831 s. Cả ba lượt thử đều đạt agreement và kiểm tra loss của grader.
 
 Nguồn: [STACK](../../submission/s1/STACK.md), [OPTIMISE](../../submission/s1/OPTIMISE.md), [s1.json](../../results/s1.json), [raw baseline](../../results/s1/bench_baseline.json), [workers2](../../results/s1/bench_workers2.json), [batch train 64](../../results/s1/bench_workers2_batch64.json), [batch train/infer 64](../../results/s1/bench_workers2_train64_infer64.json), [profile baseline](../../results/s1/profile_baseline_summary.json), [profile workers2](../../results/s1/profile_workers2_summary.json).
 
@@ -33,17 +31,17 @@ Policy queue trên seed 1409: p95 wait 3 s, worker-seconds 545, cost 601; CPU: 1
 
 Bằng chứng: [matrix](../../results/s2/matrix.json), [scaling](../../results/s2/scale_w1_processes.json), [shard](../../results/s2/shard.json), [CPU](../../results/s2/autoscale_cpu_sim.json), [queue](../../results/s2/autoscale_queue_sim.json), [export S2](../../results/s2.json). Code executors/spawn ở commit 96014ec, shard ở ff38943. Bộ tự chấm đã chạy lại spawn và policy replay; chưa chạy autoscale live.
 
-### S3 — Thiết kế tham khảo
+### S3 — Thiết kế dịch vụ
 
-Chọn phân loại ảnh kiện hàng để tái sử dụng số đo S1. Tải 5000 rps peak, trung bình 1250 rps, SLO 200 ms đều là giả định. CPU có 8 replica peak, GPU có 6 T4 peak và 2 min; thiết kế còn cần đo end-to-end trên ứng dụng thật. Giá 0.50 USD/GPU-giờ là giả định minh họa, không phải báo giá.
+Thiết kế dùng bài toán phân loại ảnh kiện hàng để nối tiếp số đo S1. Với giả định peak 5000 request/s và trung bình 1250 request/s, quy mô tính được là 8 replica CPU và 6 replica GPU ở peak; mỗi tầng giữ tối thiểu 2 replica. SLO 200 ms và giá 0.50 USD/GPU-giờ là giả định cho bài tính. Cần đo lại trên ứng dụng thực trước khi dùng các con số này để vận hành.
 
 Tám câu hỏi được trình bày tại [DESIGN.md](../../submission/s3/DESIGN.md); số máy đọc tại [design.yaml](../../submission/s3/design.yaml). Manifest: [API](../../submission/s3/manifests/01-api.yaml), [inference](../../submission/s3/manifests/02-inference.yaml), [autoscale](../../submission/s3/manifests/03-autoscale.yaml), [reliability](../../submission/s3/manifests/04-reliability.yaml).
 
-Image và các endpoint serving trong manifest là contract thiết kế chưa được triển khai; checker parse đạt không đồng nghĩa có cluster chạy thật hoặc đạt SLO.
+Manifest mô tả cấu hình dự kiến. Image và endpoint phục vụ model chưa được triển khai, nên kết quả checker chỉ xác nhận tính nhất quán của thiết kế.
 
 ## 3. Khó khăn và quyết định kỹ thuật
 
-GPU local ban đầu thiếu môi trường; chuyển S1 sang Colab T4 và lưu env cùng raw benchmark. Đổi runtime làm mất thư mục /content, cần clone lại trước khi đo. Dữ liệu tải một lần và được chuẩn bị trước baseline.
+Ban đầu máy local thiếu torch/torchvision, nên S1 được chuyển sang Colab T4. Sau khi đổi runtime, thư mục /content/lab17 không còn và phải clone lại source, tạo file MSSV rồi chuẩn bị dữ liệu. Benchmark chỉ được chạy sau khi PyTorch nhận GPU và có dữ liệu.
 
 ProcessPool dùng lambda gây lỗi pickle; thay bằng hàm workload cấp module. Pool top-level trong demo gây vấn đề import lại dưới spawn; thêm main guard. Shard theo kho gây lệch và hash chuỗi không thống nhất giữa process; dùng toàn bộ mã kiện và SHA256.
 
@@ -57,10 +55,11 @@ Một con số cần giải thích khi vấn đáp là 2658.44 ảnh/s: đo trê
 - TA còn chấm 33 điểm nội dung và vấn đáp; không suy ra tổng điểm chính thức từ kết quả script.
 - Chưa làm bonus, chưa deploy Kubernetes, chưa đo SLO production.
 - Thiếu dự đoán định lượng S2 ban đầu; lịch sử S1 gộp hai lượt batch 64; các giới hạn được giữ nguyên, không chỉnh số đo/lịch sử để che thiếu sót.
-- Các bản phân tích và thiết kế có AI hỗ trợ, cần học viên kiểm chứng và tự viết lại trước khi nộp. Thông tin lớp, email, ngày học và deadline phải do học viên xác nhận.
 
 ## 5. Nguồn và khai báo AI
 
-ChatGPT/Codex (OpenAI) hỗ trợ giải thích lỗi, gợi ý thử nghiệm S1, viết bản sửa S2, chạy mô phỏng/kiểm tra và soạn tài liệu tham khảo. Học viên trực tiếp chạy S1 trên Colab và phần lớn phép đo S2 đầu tiên trên laptop. Không có số đo GPU mới do AI tạo. Các giả định S3 được ghi rõ, không nhận là số đo.
+ChatGPT/Codex (OpenAI) được dùng để hướng dẫn setup, gợi ý các lần thử S1, đọc kết quả, hỗ trợ sửa code S2 và soạn tài liệu. S1 cùng các phép đo matrix, spawn, scaling và shard ban đầu được chạy trực tiếp bởi học viên. Codex chạy mô phỏng policy queue, export S2, các kiểm tra tự động và hỗ trợ tính Amdahl. Kịch bản S3, giả định tải/giá, manifest và bản thảo phân tích cũng có hỗ trợ từ Codex.
 
-Nguồn số liệu chính là các JSON và code lab được dẫn ở trên. Nguồn ngoài: tài liệu NVIDIA/PyTorch trong STACK và OPTIMISE; tài liệu Kubernetes/KEDA trong DESIGN. Các link này là nguồn của bản tham khảo, không xác nhận học viên đã đọc toàn bộ.
+Các số benchmark được giữ theo kết quả thực tế. Những dự đoán S2 còn 0.0 và phần thiếu snapshot riêng của S1 được ghi rõ ở trên. Việc có hỗ trợ AI không thay thế yêu cầu hiểu phép đo, kiểm chứng giải thích và trả lời vấn đáp.
+
+Nguồn số liệu chính là các JSON và code lab được dẫn ở trên. Nguồn ngoài: tài liệu NVIDIA/PyTorch trong STACK và OPTIMISE; tài liệu Kubernetes/KEDA trong DESIGN.

@@ -1,6 +1,4 @@
-# S1 — Stack môi trường GPU
-
-> BẢN THAM KHẢO DO AI HỖ TRỢ — phần giải thích do ChatGPT/Codex (OpenAI) soạn theo yêu cầu học viên để đọc, kiểm chứng và tự viết lại. Không coi đây là lời tự thuật hoặc bản nộp do học viên tự viết. Thông số lấy từ kết quả kiểm tra môi trường, không phải số do AI tạo.
+# S1 — Môi trường chạy GPU
 
 ## Thông tin từ phép kiểm tra
 
@@ -20,19 +18,19 @@ Nguồn: [results/env.json](../../results/env.json). Môi trường đo S1: Goog
 | Số CPU logic | 2 |
 | PyTorch nhận CUDA | true |
 
-## Giải thích stack 
+## Các tầng trong môi trường
 
-Chuỗi cần giải thích: GPU → NVIDIA driver → CUDA runtime/cuDNN → PyTorch → pipeline ResNet-18.
+Pipeline sử dụng các tầng: GPU → NVIDIA driver → CUDA runtime/cuDNN → PyTorch → ResNet-18.
 
 GPU Tesla T4 thực hiện các phép tính song song của mạng nơ-ron. NVIDIA driver là tầng phần mềm cho phép hệ điều hành và phần mềm CUDA sử dụng GPU. CUDA runtime cung cấp cơ chế chạy kernel và truyền dữ liệu; cuDNN cung cấp các phép toán tối ưu cho deep learning. PyTorch cung cấp tensor, autograd và optimizer để code Python xây dựng và huấn luyện model.
 
 Trong pipeline này, CPU đọc ảnh và tiền xử lý qua Dataset/DataLoader, sau đó tensor được chuyển sang GPU. Model ResNet-18 thực hiện forward, tính loss và backward; optimizer cập nhật trọng số. Khi inference, model tạo logits và lớp dự đoán. Code có thể đọc tại [pipeline.py](../../lab/s1/pipeline.py).
 
-Trong [env.json](../../results/env.json), cuda_available = true, gpu = Tesla T4 và torch_cuda = 13.0 cho thấy bản PyTorch nhận CUDA. Bằng chứng mạnh hơn việc chỉ nhận diện là các [benchmark](../../results/s1/bench_baseline.json) đã chạy train/inference với valid_device = true trên thiết bị cuda.
+Kết quả [kiểm tra môi trường](../../results/env.json) ghi cuda_available = true, GPU là Tesla T4 và torch_cuda = 13.0. Sau đó [baseline](../../results/s1/bench_baseline.json) chạy được cả train và inference trên cuda, với valid_device = true.
 
 CUDA Version hiển thị bởi nvidia-smi phản ánh khả năng hỗ trợ CUDA của driver; torch_cuda phản ánh phiên bản CUDA dùng để build PyTorch. Không suy ra đã cài CUDA Toolkit đầy đủ chỉ từ hai giá trị này. Xem [giải thích tương thích CUDA của NVIDIA](https://docs.nvidia.com/deploy/cuda-compatibility/latest/why-cuda-compatibility.html).
 
-## Hai câu hỏi bắt buộc 
+## Tương thích driver và kiến trúc GPU
 
 1. Nếu wheel PyTorch dùng CUDA mới hơn mức driver hỗ trợ thì có thể gặp lỗi gì? Lỗi nằm ở tầng nào và cần kiểm tra gì?
 
@@ -48,4 +46,4 @@ CUDA Version hiển thị bởi nvidia-smi phản ánh khả năng hỗ trợ CU
 
 ## Công cụ hỗ trợ
 
-ChatGPT/Codex (OpenAI) 
+ChatGPT/Codex hỗ trợ đọc thông số và giải thích các vấn đề tương thích. Phạm vi hỗ trợ được ghi trong [báo cáo cá nhân](../../report/individual/2A202603503_PhamTuanAnh.md#5-nguồn-và-khai-báo-ai).

@@ -1,4 +1,4 @@
-# Reference design assisted by ChatGPT/Codex. Loads, production capacities and prices are assumptions.
+
 app:
   name: "LogiX-VN parcel crop classification"
   one_line: "Classify one parcel image crop per request for a fictional network of sorting stations."
