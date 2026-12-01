@@ -50,15 +50,34 @@ def policy_cpu(obs: Obs, mem: dict) -> int:
 
 
 def policy_queue(obs: Obs, mem: dict) -> int:
-    """TODO (section 2, stage 6): scale on the work that is waiting, not on CPU.
+    """Use queue pressure to scale up, and sustained queue clearance to scale down."""
+    current = obs.ready + obs.starting
+    previous = mem.get("previous")
+    growth = 0.0
+    if previous is not None and obs.t > previous[0]:
+        growth = max(0.0, (obs.waiting - previous[1]) / (obs.t - previous[0]))
+    mem["previous"] = (obs.t, obs.waiting)
 
-    Things a good answer thinks about (no formula given on purpose):
-      * how much work one worker clears per decision interval
-      * workers that are still starting will help soon, but not now
-      * a burst that lasts less than one cold start
-      * scaling down too eagerly, then paying the cold start again
-    """
-    raise NotImplementedError("TODO: section 2, stage 6")
+    if obs.waiting > 0:
+        mem.pop("clear_since", None)
+        # Backlog may continue to grow before new workers become Ready.
+        projected = obs.waiting + growth * max(0.0, obs.cold_s)
+        per_worker = max(1e-6, obs.capacity) * DECIDE_EVERY
+        extra = math.ceil(projected / per_worker)
+        # Return a TOTAL target. Starting workers are already included in current;
+        # they can cover the extra requirement without requesting them again.
+        desired = max(current, obs.ready + extra)
+        return max(MIN_WORKERS, min(MAX_WORKERS, desired))
+
+    clear_since = mem.setdefault("clear_since", obs.t)
+    hold_s = max(2 * DECIDE_EVERY, obs.cold_s)
+    if obs.starting or obs.t - clear_since < hold_s:
+        return max(MIN_WORKERS, min(MAX_WORKERS, current))
+
+    # Remove at most one worker per quiet window, avoiding an abrupt collapse
+    # to the minimum while ongoing traffic is merely being served promptly.
+    mem["clear_since"] = obs.t
+    return max(MIN_WORKERS, min(MAX_WORKERS, current - 1))
 
 
 POLICIES = {"cpu": policy_cpu, "queue": policy_queue}

@@ -1,0 +1,11 @@
+{
+  "source": "bench_workers2_train64_infer64.json",
+  "gpu": "Tesla T4",
+  "valid": true,
+  "X_gpu_img_s": 2658.437611279327,
+  "batch": 64,
+  "p50_ms": 10.1920775000508,
+  "p95_ms": 14.62971175005805,
+  "T_cold_s": 0.28308838100019784,
+  "time": 1796134421.1787016
+}

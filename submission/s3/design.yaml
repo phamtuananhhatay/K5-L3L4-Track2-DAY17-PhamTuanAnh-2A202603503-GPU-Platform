@@ -1,0 +1,58 @@
+# Reference design assisted by ChatGPT/Codex. Loads, production capacities and prices are assumptions.
+app:
+  name: "LogiX-VN parcel crop classification"
+  one_line: "Classify one parcel image crop per request for a fictional network of sorting stations."
+load:
+  peak_rps: 5000
+  peak_to_avg: 4
+  slo_p95_ms: 200
+  assumption_why: "Scenario: one station at 50 rps grows to 100 stations at peak; 4 h/day at 5000 rps and 20 h at 500 rps gives average 1250 rps. These are planning assumptions, not measured demand."
+tiers:
+  - name: api-preprocess
+    kind: Deployment
+    bound: cpu
+    load_share: 1.0
+    per_replica_rps: 1000
+    target_util: 0.7
+    replicas_peak: 8
+    replicas_min: 2
+    latency_s: 0.02
+    in_flight: 100
+    cold_start_s: 2
+    scale_signal: cpu
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: gpu-inference
+    kind: Deployment
+    bound: gpu
+    load_share: 1.0
+    per_replica_rps: 1329.2188056396635
+    target_util: 0.7
+    replicas_peak: 6
+    replicas_min: 2
+    latency_s: 0.025
+    in_flight: 125
+    cold_start_s: 0.28308838100019784
+    scale_signal: queue_depth
+    gpu: {type: Tesla-T4, per_replica: 1, sharing: dedicated}
+evidence:
+  from_s1: {X_gpu_img_s: 2658.437611279327, T_cold_s: 0.28308838100019784}
+  from_s2: {queue_policy_p95_wait_s: 3, cpu_policy_p95_wait_s: 127}
+cost:
+  gpu_hour_usd: 0.5
+  gpu_hours_per_day_min: 48
+  gpu_hours_per_day_peak: 144
+  usd_per_1k_requests: 0.0002978395061728395
+failure_modes:
+  - what: "Blurred, dark or cropped-out parcel image"
+    detect: "Image-quality rejection rate and prediction confidence by station"
+    respond: "Ask the camera to capture again; route uncertain parcels to manual sorting"
+  - what: "Batch queue age exceeds the classification deadline"
+    detect: "Oldest queue age and end-to-end p95"
+    respond: "Prewarm replicas, shorten batch timeout, reject expired requests and use manual lane"
+  - what: "Wrong or partially loaded model checkpoint after rollout"
+    detect: "Checksum/version mismatch, readiness failure and canary prediction agreement"
+    respond: "Keep unready pods off traffic and roll back to the verified checkpoint"
+  - what: "Retry delivers duplicate classification for one parcel"
+    detect: "Duplicate idempotency key with conflicting model version or result"
+    respond: "Return the stored versioned result; deduplicate before applying sorting action"
+

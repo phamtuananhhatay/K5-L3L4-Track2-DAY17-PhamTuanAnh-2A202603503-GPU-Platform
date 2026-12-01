@@ -1,0 +1,21 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: parcel-inference
+  namespace: lab17
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: parcel-inference}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: parcel-serving-budget
+  namespace: lab17
+spec:
+  hard:
+    requests.nvidia.com/gpu: "6"
+    requests.cpu: "48"
+    requests.memory: "64Gi"
+

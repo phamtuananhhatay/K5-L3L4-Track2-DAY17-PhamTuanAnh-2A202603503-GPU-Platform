@@ -1,0 +1,60 @@
+# Reference only. Implement and publish the image before deployment.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab17
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcel-api
+  namespace: lab17
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: parcel-api}
+  template:
+    metadata:
+      labels: {app: parcel-api}
+    spec:
+      containers:
+        - name: api
+          image: example.invalid/lab17/parcel-api:reference
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: INFERENCE_URL, value: "http://parcel-inference:8080"}
+            - {name: REQUEST_DEADLINE_MS, value: "200"}
+          resources:
+            requests: {cpu: "2", memory: "1Gi"}
+            limits: {cpu: "2", memory: "2Gi"}
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: {path: /livez, port: 8080}
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: parcel-api
+  namespace: lab17
+spec:
+  selector: {app: parcel-api}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: parcel-api
+  namespace: lab17
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: parcel-api}
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+

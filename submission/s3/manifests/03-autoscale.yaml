@@ -1,0 +1,39 @@
+# Requires KEDA, Prometheus and implemented metrics. Rate is received requests,
+# including ones queued, rather than completed requests capped by current capacity.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: parcel-inference
+  namespace: lab17
+spec:
+  scaleTargetRef: {name: parcel-inference}
+  pollingInterval: 5
+  minReplicaCount: 2
+  maxReplicaCount: 6
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 60
+          policies:
+            - {type: Pods, value: 1, periodSeconds: 30}
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
+        metricName: parcel_received_rps
+        query: 'sum(rate(parcel_received_requests_total{namespace="lab17"}[30s]))'
+        threshold: "930.4531639477644"
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
+        metricName: parcel_queue_depth
+        query: 'sum(parcel_waiting_requests{namespace="lab17"})'
+        threshold: "64"
+    - type: cron
+      metadata:
+        timezone: Asia/Ho_Chi_Minh
+        start: "55 7 * * *"
+        end: "0 12 * * *"
+        desiredReplicas: "6"
+

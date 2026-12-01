@@ -1,0 +1,130 @@
+{
+  "time": 1796136468.9971182,
+  "matrix": {
+    "n": 8,
+    "seconds": {
+      "w1/sequential": 2.38372569999774,
+      "w1/threads": 2.583118499998818,
+      "w1/processes": 1.4683631000007153,
+      "w1/async": 2.5190048000004026,
+      "w2/sequential": 1.396719000003941,
+      "w2/threads": 0.1896852999998373,
+      "w2/processes": 0.8549715999979526,
+      "w2/async": 1.3886385000005248,
+      "w3/sequential": 6.789927400001034,
+      "w3/threads": 0.9131437999967602,
+      "w3/processes": 1.5475941999975475,
+      "w3/async": 0.9405603999985033
+    },
+    "time": 1796136164.5246682,
+    "fingerprint": {
+      "python": "3.11.9",
+      "os": "Windows 10",
+      "machine": "AMD64",
+      "cpu_count": 12,
+      "node_hash": "1e947080ddb1",
+      "time": 1796136164.5649934,
+      "nvidia_smi": {
+        "name": "GeForce GTX 1650",
+        "driver": "457.34",
+        "memory": "4096 MiB",
+        "uuid_hash": "ea48ea53ecd2"
+      },
+      "torch": "2.5.1+cu118",
+      "torch_cuda": "11.8",
+      "torch_hip": null,
+      "cuda_available": true,
+      "gpu": "GeForce GTX 1650",
+      "capability": [
+        7,
+        5
+      ],
+      "cudnn": 90100,
+      "mps_available": false
+    },
+    "predictions_sha": "a632acb61df7c67b",
+    "predictions_mtime": 1796136019.387463
+  },
+  "scale_w1_processes": {
+    "w": "w1",
+    "mode": "processes",
+    "seconds": {
+      "1": 3.1814100999981747,
+      "2": 1.6747686999951839,
+      "4": 1.16786420000426,
+      "8": 1.2144801000031293
+    },
+    "time": 1796136218.8845277,
+    "fingerprint": {
+      "python": "3.11.9",
+      "os": "Windows 10",
+      "machine": "AMD64",
+      "cpu_count": 12,
+      "node_hash": "1e947080ddb1",
+      "time": 1796136218.9334881,
+      "nvidia_smi": {
+        "name": "GeForce GTX 1650",
+        "driver": "457.34",
+        "memory": "4096 MiB",
+        "uuid_hash": "ea48ea53ecd2"
+      },
+      "torch": "2.5.1+cu118",
+      "torch_cuda": "11.8",
+      "torch_hip": null,
+      "cuda_available": true,
+      "gpu": "GeForce GTX 1650",
+      "capability": [
+        7,
+        5
+      ],
+      "cudnn": 90100,
+      "mps_available": false
+    }
+  },
+  "shard": {
+    "n": 4,
+    "total": 6000,
+    "processed_once": 6000,
+    "duplicates": 0,
+    "missing": 0,
+    "per_worker": {
+      "0": 1513,
+      "1": 1485,
+      "2": 1464,
+      "3": 1538
+    },
+    "per_worker_s": {
+      "0": 0.9037767999980133,
+      "1": 0.8699422999998205,
+      "2": 0.8581207999959588,
+      "3": 0.8980174999960582
+    },
+    "wall_s": 2.5023865999974078,
+    "imbalance": 1.0253333333333334,
+    "time": 1796136316.0339353
+  },
+  "autoscale_cpu_sim": {
+    "seed": 1409,
+    "cold_s": 0.28308838100019784,
+    "p95_wait_s": 127,
+    "slo_violation_rate": 0.946578631452581,
+    "worker_seconds": 210.0,
+    "late_task_seconds": 105492.0,
+    "cost": 21308.4,
+    "scale_changes": 0,
+    "served": 1666,
+    "time": 1796136356.2833552
+  },
+  "autoscale_queue_sim": {
+    "seed": 1409,
+    "cold_s": 0.28308838100019784,
+    "p95_wait_s": 3,
+    "slo_violation_rate": 0.15426170468187275,
+    "worker_seconds": 545.0,
+    "late_task_seconds": 280.0,
+    "cost": 601.0,
+    "scale_changes": 9,
+    "served": 1666,
+    "time": 1796136468.5548654
+  }
+}
